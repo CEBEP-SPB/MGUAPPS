@@ -50,8 +50,10 @@ CAFD HU_MGU 3002 `BAUREIHE`; read-only, checked against E-Sys on a G06, and read
 | Body | Zone | Why |
 |---|---|---|
 | G14, G15, G16, F93 (8 Series) | `504x368+410+72` | a G15 owner (iOS 27, current Navigator): centred with 410, about 6 mm right with 456 |
-| F97, F98 and their LCI (X3 M, X4 M) | `504x368+584+72` | an F97 owner: about 2.5-3 cm left of centre with 456; 584 is a first step, to be measured |
 | every other body | `504x368+456+72` | centred with one iPhone on a G02, a G20 and a G05 |
+
+X3 M / X4 M have no line on purpose: 0.5.3 gave them 584, the right edge of the frame, and on an F97 the
+head unit then kept restarting until Maps on cluster removed the CarPlay patch. 0.5.4 puts them back on 456.
 
 The 3 / 4 Series has no line on purpose: 0.5.0 shipped 388 for it, and on a G20 in the workshop that put
 the car about 10 mm left of centre. The phone moves the car too (see the root README), so a body line is
