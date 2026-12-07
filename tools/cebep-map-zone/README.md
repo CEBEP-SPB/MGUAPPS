@@ -1,5 +1,11 @@
 # cebep-map-zone - cluster map zone for Yandex Navigator
 
+**Not needed with Maps on cluster 0.15.0 or newer.** Since 0.15.0 its CarPlay patch gives the phone a narrow safe
+area down the middle of the map (8x368 at 534,72), so Apple Maps, Google Maps, Waze and Yandex put the arrow in the
+middle by themselves. A `--safe` set by another tool is kept by Maps on cluster, so from 0.6.0 this tool takes its zone
+out of the plan when it finds Maps on cluster 0.15+ and does nothing else (an own zone in `zone.local.conf` is still
+applied). With older Maps on cluster it works as before.
+
 > ## RESTARTS
 > **After install: restart the head unit once.**
 > **After pressing Patch in Maps on cluster: restart TWICE, a couple of minutes apart.**
