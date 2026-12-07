@@ -117,6 +117,16 @@ function bodySafe(name) {
  * `unsure` is set when the body could not be read and nothing else decided the
  * zone: the boot check then leaves the plan alone instead of writing the
  * common zone over a body's own one. */
+/* Maps on cluster 0.15.0 and newer centres the arrow of every navigation app
+ * itself: its CarPlay patch gives the phone a narrow safe area down the middle
+ * of the map (8x368 at 534,72) on builds where it can ask for the map alone.
+ * Its patch module safe_area.js came with that release. There this tool keeps
+ * out of the way: it takes its --safe out of the plan and leaves the default,
+ * unless the owner put a zone of his own into zone.local.conf. */
+function wocCentres() { try { return fs.existsSync(path.join(WOC, 'safe_area.js')); } catch (e) { return false; } }
+var STAND_DOWN = 'Maps on cluster 0.15 or newer centres the arrow itself - this tool keeps its zone out of the plan';
+function zoneLabel(z) { return z || 'the Maps on cluster default zone'; }
+
 function wantedSafe() {
     var local = confSafe(LOCAL_CONF);
     if (local !== null) {
@@ -124,6 +134,7 @@ function wantedSafe() {
         if (okLocal) return { safe: okLocal, from: LOCAL_CONF };
         say('zone "' + local + '" in ' + LOCAL_CONF + ' is not valid (need WxH+X+Y inside ' + FRAME.w + 'x' + FRAME.h + ') - using the shipped zone');
     }
+    if (wocCentres()) return { safe: null, from: STAND_DOWN };
     var body = bodyOf(), tag = body.err ? 'body unknown: ' + body.err : body.name ? 'body ' + body.name : 'body code ' + hex(body.code) + ' is not in the list';
     var own = body.err ? null : bodySafe(body.name);
     if (own) return { safe: own, from: 'zone.conf, ' + tag, body: body };
@@ -281,6 +292,10 @@ function activate() {
     var woc = loadWoc();
     if (woc.err) { finish({ status: 'zone not written: ' + woc.err }, 1); return; }
     var now = inspect(woc.inmem);
+    if (now.err && wocCentres() && wantedSafe().safe === null) {
+        clearEnsure();
+        finish({ status: 'nothing to do: ' + STAND_DOWN + ' (' + now.err + ')' }, 0); return;
+    }
     if (now.err) {
         /* No working in-memory plan while the old fix is installed usually means
          * carplay on disk still carries an earlier disk patch plus the old fix's
@@ -302,18 +317,18 @@ function activate() {
      * empty backup record cannot hide an edit the old fix still has to undo. */
     helpOldFix();
     var want = wantedSafe();
-    say('wanted zone ' + want.safe + ' (' + want.from + '), in the plan now: ' + (now.safe || 'default'));
+    say('wanted zone ' + zoneLabel(want.safe) + ' (' + want.from + '), in the plan now: ' + (now.safe || 'default'));
     clearEnsure();
     if (now.stale) say('the map plan was made for another CarPlay file than the one on the unit now - planning again');
-    if (now.safe === want.safe && !now.stale) { finish({ status: 'zone ' + want.safe + ' is already in the map plan' }, 0); return; }
-    var args = stripSafe(now.rec.args).concat(['--safe', want.safe]);
+    if (now.safe === want.safe && !now.stale) { finish({ status: zoneLabel(want.safe) + ' is already in the map plan' }, 0); return; }
+    var args = want.safe ? stripSafe(now.rec.args).concat(['--safe', want.safe]) : stripSafe(now.rec.args);
     replan(woc.inmem, args, function (err) {
         /* On failure Maps on cluster's previous plan stays as it was: the
          * generator writes the new one to a temp file and swaps only a finished one. */
         if (err) { finish({ status: 'zone not written, the map plan is unchanged: ' + err.message }, 1); return; }
         resetRecovery();
-        finish({ status: 'zone ' + want.safe + ' written into the map plan',
-                 reboot: 'cluster map zone ' + want.safe + ' takes effect at the next head-unit start' }, 0);
+        finish({ status: zoneLabel(want.safe) + ' written into the map plan',
+                 reboot: zoneLabel(want.safe) + ' takes effect at the next head-unit start' }, 0);
     });
 }
 
@@ -349,17 +364,17 @@ function ensure() {
     if (now.err) { say('boot check: ' + now.err + ' - leaving the plan alone'); process.exit(0); }
     var want = wantedSafe();
     if (want.unsure && !now.stale) { say('boot check: ' + want.body.err + ' - leaving the plan alone at this start (it has ' + (now.safe || 'the default zone') + ')'); process.exit(0); }
-    if (now.safe === want.safe && !now.stale) { clearEnsure(); say('boot check: zone ' + want.safe + ' is in the map plan (' + want.from + ')'); process.exit(0); }
-    var st = readEnsure();
-    if (st.zone === want.safe && st.fails >= ENSURE_TRIES) {
-        say('boot check: zone ' + want.safe + ' could not be written ' + st.fails + ' times (' + (st.last || '?') + ') - not trying again; install the tool again to retry');
+    if (now.safe === want.safe && !now.stale) { clearEnsure(); say('boot check: ' + zoneLabel(want.safe) + ' is in the map plan (' + want.from + ')'); process.exit(0); }
+    var st = readEnsure(), key = want.safe || 'default';
+    if (st.zone === key && st.fails >= ENSURE_TRIES) {
+        say('boot check: ' + zoneLabel(want.safe) + ' could not be written ' + st.fails + ' times (' + (st.last || '?') + ') - not trying again; install the tool again to retry');
         process.exit(0);
     }
-    say(now.stale ? 'boot check: the map plan was made for another CarPlay file than the one on the unit now (Maps on cluster shows Not patched) - planning again with zone ' + want.safe
-                  : 'boot check: the plan has ' + (now.safe || 'the default zone') + ', putting ' + want.safe + ' (' + want.from + ') back');
-    replan(woc.inmem, stripSafe(now.rec.args).concat(['--safe', want.safe]), function (err) {
+    say(now.stale ? 'boot check: the map plan was made for another CarPlay file than the one on the unit now (Maps on cluster shows Not patched) - planning again with ' + zoneLabel(want.safe)
+                  : 'boot check: the plan has ' + (now.safe || 'the default zone') + ', putting ' + zoneLabel(want.safe) + ' (' + want.from + ') in its place');
+    replan(woc.inmem, want.safe ? stripSafe(now.rec.args).concat(['--safe', want.safe]) : stripSafe(now.rec.args), function (err) {
         if (err) {
-            writeEnsure({ zone: want.safe, fails: (st.zone === want.safe ? (st.fails || 0) : 0) + 1, last: String(err.message).slice(0, 200) });
+            writeEnsure({ zone: key, fails: (st.zone === key ? (st.fails || 0) : 0) + 1, last: String(err.message).slice(0, 200) });
             say('boot check: zone not written, the map plan is unchanged: ' + err.message);
             process.exit(0);
         }
@@ -368,14 +383,14 @@ function ensure() {
         var fits = true;
         try { fits = !now.stale || typeof woc.inmem.current !== 'function' || !!woc.inmem.current('carplay'); } catch (e) { fits = true; }
         if (!fits) {
-            writeEnsure({ zone: want.safe, fails: (st.zone === want.safe ? (st.fails || 0) : 0) + 1, last: 'the new plan does not fit the CarPlay file either' });
+            writeEnsure({ zone: key, fails: (st.zone === key ? (st.fails || 0) : 0) + 1, last: 'the new plan does not fit the CarPlay file either' });
             say('boot check: planned again, but Maps on cluster still does not take the plan for this CarPlay file - press Patch in its app');
             process.exit(0);
         }
         clearEnsure();
         resetRecovery();
-        say(now.stale ? 'boot check: the map plan is made again for this CarPlay file, with zone ' + want.safe + '; the map is patched from the next head-unit start'
-                      : 'boot check: zone ' + want.safe + ' is back in the map plan; it takes effect at the next head-unit start');
+        say(now.stale ? 'boot check: the map plan is made again for this CarPlay file, with ' + zoneLabel(want.safe) + '; the map is patched from the next head-unit start'
+                      : 'boot check: ' + zoneLabel(want.safe) + ' is in the map plan now; it takes effect at the next head-unit start');
         process.exit(0);
     });
 }
@@ -411,7 +426,7 @@ function status() {
     if (woc.err) { say(woc.err); process.exit(0); }
     if (leftoverZone()) say('CarPlay file: still holds the old fix\'s map zone - with Maps on cluster 0.14.7 or newer press Patch in its app if the map is gone');
     var rec = woc.inmem.readRecord('carplay'), want = wantedSafe();
-    say('wanted zone: ' + want.safe + ' (' + want.from + ')');
+    say('wanted zone: ' + zoneLabel(want.safe) + ' (' + want.from + ')');
     if (want.body && !want.body.err) say('body by the head unit coding: ' + (want.body.name || '?') + ' (BAUREIHE ' + hex(want.body.code) + ')');
     if (!rec) { say('no CarPlay patch plan'); process.exit(0); }
     say('plan: ' + (rec.needsPlan ? 'not made (' + (rec.error || '?') + ')' : rec.enabled === true ? 'enabled' : 'disabled' + (rec.by ? ' (' + rec.by + ')' : '')) +

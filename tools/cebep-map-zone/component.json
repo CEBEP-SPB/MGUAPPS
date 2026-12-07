@@ -1,10 +1,10 @@
 {
   "id": "cebep-map-zone",
   "kind": "tool",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "license": "GPL-3.0-or-later",
   "title": "Yandex map fix (CEBEP)",
-  "description": "AFTER INSTALL: RESTART THE HEAD UNIT ONCE. AFTER PRESSING PATCH IN MAPS ON CLUSTER: RESTART TWICE, A COUPLE OF MINUTES APART - THE ZONE COMES BACK BY ITSELF, DO NOT REINSTALL. MAPS ON CLUSTER WILL SHOW CARPLAY AS \"UPDATE NEEDED\" - THAT IS NORMAL, DO NOT PRESS PATCH. Puts Yandex Navigator in the middle of the instrument cluster by moving the CarPlay map zone. Needs Maps on cluster 0.11.0 or newer. CarPlay on the system partition is not modified. The zone is one for every CarPlay navigation app: what suits Yandex may misplace Apple Maps or Waze. Removing the tool puts the default zone back. If the old cluster-yandex-safearea-fix is installed, remove it: it does not work with the new map versions.",
+  "description": "NOT NEEDED WITH MAPS ON CLUSTER 0.15 OR NEWER: it centres the arrow of every navigation app itself. On 0.15+ this tool takes its zone out of the map plan and does nothing else - you can remove it. With older Maps on cluster it works as before: moves the CarPlay cluster map zone so Yandex Navigator sits in the middle (restart the head unit once after install; after pressing Patch restart twice a couple of minutes apart). An own zone in /var/opt/cebep-map-zone/zone.local.conf is kept on every version. Removing the tool restores the default zone.",
   "requires": {
     "mgu-deploy": "0.8.0",
     "waze-on-cluster": "0.11.0"
